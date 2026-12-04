@@ -43,7 +43,7 @@ variable "access_tokens" {
   }
 
   validation {
-    condition     = alltrue([for t in values(var.access_tokens) : t.lifetime == null || t.lifetime >= 1])
+    condition     = alltrue([for t in values(var.access_tokens) : t.lifetime == null ? true : t.lifetime >= 1])
     error_message = "access_tokens[*].lifetime must be at least 1 day when set."
   }
 }
