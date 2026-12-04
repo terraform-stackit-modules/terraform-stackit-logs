@@ -1,40 +1,67 @@
 <!-- BEGIN_TF_DOCS -->
-# Terraform STACKIT module template
+# Terraform STACKIT Logs module
 
-Repository template used to seed new Terraform module repositories for the [terraform-stackit-modules](https://github.com/terraform-stackit-modules) organization. Usage of this template is allowed per included license.
+Terraform module which provisions a [STACKIT Logs](https://registry.terraform.io/providers/stackitcloud/stackit/latest/docs/resources/logs_instance) instance and its access tokens on [STACKIT](https://www.stackit.de/en/).
 
-[![License](https://img.shields.io/github/license/terraform-stackit-modules/terraform-repo-template)](./LICENSE)
+It complements the `terraform-stackit-observability` module: the Logs instance stores logs and exposes OTLP ingestion and query endpoints, and the access tokens grant read or write access to it.
+
+[![Terraform Registry](https://img.shields.io/github/v/release/terraform-stackit-modules/terraform-stackit-logs?label=registry&color=7B42BC&logo=terraform&logoColor=white&style=flat)](https://registry.terraform.io/modules/terraform-stackit-modules/logs/stackit/latest)
+[![OpenTofu Registry](https://img.shields.io/badge/OpenTofu-Registry-FF643B?style=flat&logo=opentofu&logoColor=white)](https://registry.opentofu.org/modules/terraform-stackit-modules/logs/stackit/latest)
+[![License](https://img.shields.io/github/license/terraform-stackit-modules/terraform-stackit-logs)](./LICENSE)
 
 This repository is not from the official STACKIT organization.
 
-## Creating a module from this template
+## Usage
 
-Create a new repository from this template, then follow the checklist in
-[`TEMPLATE_USAGE.md`](./TEMPLATE\_USAGE.md). In short:
+```hcl
+module "logs" {
+  source  = "terraform-stackit-modules/logs/stackit"
+  version = ">= 1.0.0"
 
-1. Rename the repository to `terraform-stackit-<service>` and update the GitHub description.
-2. Replace all occurrences of `MODULE_NAME` with the actual module name.
-3. Update `AGENTS.md`, the `examples/basic` example and `.header.md` with the module-specific
-   content.
-4. Configure the `SEMANTIC_RELEASE_TOKEN` secret in the repository settings.
+  project_id     = "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+  display_name   = "app-logs"
+  retention_days = 30
 
-The `TEMPLATE ONLY` section below and `TEMPLATE_USAGE.md` can be removed automatically by the
-`.github/workflows/template-cleanup.yml` workflow on the first push.
+  access_tokens = {
+    # Read-only token, for example for a Grafana datasource.
+    reader = {
+      permissions = ["read"]
+    }
 
-<!-- TEMPLATE ONLY - Remove this section when using this template for a new module -->
-## Acknowledgements
+    # Write-only token for log shippers, valid for 30 days.
+    writer = {
+      permissions = ["write"]
+      lifetime    = 30
+    }
+  }
+}
+```
 
-This template is inspired by two reference implementations in the Terraform ecosystem:
+## Composite module
 
-- [terraform-aws-modules](https://github.com/terraform-aws-modules) by [Anton Babenko](https://github.com/antonbabenko) — the community standard for Terraform modules on AWS
-- [terraform-repo-template](https://github.com/aws-ia/terraform-repo-template) by [AWS Integration & Automation](https://github.com/aws-ia) — the AWS official modules organization
-<!-- END TEMPLATE ONLY -->
+- `modules/instance` — the `stackit_logs_instance` (toggled by `create_instance`).
+- `modules/access-token` — `stackit_logs_access_token` entries (`for_each` over `access_tokens`).
+
+The root wires them together. When `create_instance = false`, access tokens are created against an
+existing instance given by `instance_id`.
+
+## Notes
+
+- `display_name` and `retention_days` are required when `create_instance = true` (checked with a precondition).
+- `access_tokens` is a map keyed by a **stable identifier**. The instance ID (known after apply when the
+  instance is created here) is only a resource attribute, never a `for_each` key.
+- `permissions` accepts `read` and/or `write`. If `lifetime` is unset, the token does not expire.
+- To rotate a token, change a value in `rotate_when_changed` (for example from a `time_rotating` resource).
+- The generated token values are returned by the **sensitive** `access_tokens` output and are stored in the Terraform state.
+
+## Examples
+
+- [`basic`](./examples/basic) — minimal, self-contained example (requires only `project_id`).
 
 <!-- markdownlint-disable MD001 -->
 ### Contributing
 
-PRs to this template will be considered but are not guaranteed to be included. Consider creating
-an issue to discuss a feature you want to include before taking the time to create a PR.
+This module follows the conventions of the `terraform-stackit-modules` organization. Before opening a PR:
 
 1. [Install pre-commit](https://pre-commit.com/#install) and run `pre-commit install`.
 2. Install the required tools: [tflint](https://github.com/terraform-linters/tflint), [tfsec](https://aquasecurity.github.io/tfsec/), [terraform-docs](https://github.com/terraform-docs/terraform-docs), [golang](https://go.dev/doc/install), [coreutils](https://www.gnu.org/software/coreutils/).
@@ -46,32 +73,49 @@ an issue to discuss a feature you want to include before taking the time to crea
 
 | Name | Version |
 | ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.3 |
-| <a name="requirement_stackit"></a> [stackit](#requirement\_stackit) | >= 0.113.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.4 |
+| <a name="requirement_stackit"></a> [stackit](#requirement\_stackit) | >= 0.123.0 |
 
 ## Providers
 
-| Name | Version |
-| ---- | ------- |
-| <a name="provider_stackit"></a> [stackit](#provider\_stackit) | >= 0.113.0 |
+No providers.
 
 ## Modules
 
-No modules.
+| Name | Source | Version |
+| ---- | ------ | ------- |
+| <a name="module_access_token"></a> [access\_token](#module\_access\_token) | ./modules/access-token | n/a |
+| <a name="module_instance"></a> [instance](#module\_instance) | ./modules/instance | n/a |
 
 ## Resources
 
-| Name | Type |
-| ---- | ---- |
-| [stackit_network.this](https://registry.terraform.io/providers/stackitcloud/stackit/latest/docs/resources/network) | resource |
+No resources.
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_project_id"></a> [project\_id](#input\_project\_id) | The STACKIT project ID. | `string` | n/a | yes |
+| <a name="input_project_id"></a> [project\_id](#input\_project\_id) | STACKIT project ID to which the Logs instance and its access tokens are associated. | `string` | n/a | yes |
+| <a name="input_access_tokens"></a> [access\_tokens](#input\_access\_tokens) | Map of access tokens to create on the instance, keyed by a stable identifier. Each value:<br/>  - `display_name`        : displayed name of the token (default: the map key).<br/>  - `description`         : description of the token.<br/>  - `permissions`         : list of permissions, `read` and/or `write` (required).<br/>  - `lifetime`            : lifetime in days; if unset the token does not expire.<br/>  - `rotate_when_changed` : map whose change forces a new token (rotation).<br/>The generated token values are exposed via the `access_tokens` output (sensitive). | <pre>map(object({<br/>    display_name        = optional(string)<br/>    description         = optional(string)<br/>    permissions         = list(string)<br/>    lifetime            = optional(number)<br/>    rotate_when_changed = optional(map(string))<br/>  }))</pre> | `{}` | no |
+| <a name="input_acl"></a> [acl](#input\_acl) | The access control list entries (CIDRs) for the Logs instance. | `list(string)` | `null` | no |
+| <a name="input_create_instance"></a> [create\_instance](#input\_create\_instance) | Whether to create the Logs instance. Set to false to manage access tokens against an existing instance provided via `instance_id`. | `bool` | `true` | no |
+| <a name="input_description"></a> [description](#input\_description) | The description of the Logs instance. | `string` | `null` | no |
+| <a name="input_display_name"></a> [display\_name](#input\_display\_name) | The displayed name of the Logs instance. Required when `create_instance` is true. | `string` | `null` | no |
+| <a name="input_instance_id"></a> [instance\_id](#input\_instance\_id) | ID of an existing Logs instance. Used for access tokens when `create_instance` is false. | `string` | `null` | no |
+| <a name="input_region"></a> [region](#input\_region) | The resource region. If not defined, the provider region is used. | `string` | `null` | no |
+| <a name="input_retention_days"></a> [retention\_days](#input\_retention\_days) | The log retention time in days. Required when `create_instance` is true. | `number` | `null` | no |
 
 ## Outputs
 
-No outputs.
+| Name | Description |
+| ---- | ----------- |
+| <a name="output_access_token_ids"></a> [access\_token\_ids](#output\_access\_token\_ids) | Map of access token key to access token ID. |
+| <a name="output_access_token_valid_until"></a> [access\_token\_valid\_until](#output\_access\_token\_valid\_until) | Map of access token key to the date and time until which the token is valid. |
+| <a name="output_access_tokens"></a> [access\_tokens](#output\_access\_tokens) | Map of access token key to the generated token value. Sensitive. |
+| <a name="output_datasource_url"></a> [datasource\_url](#output\_datasource\_url) | URL usable as a Grafana datasource. Null when create\_instance is false. |
+| <a name="output_ingest_otlp_url"></a> [ingest\_otlp\_url](#output\_ingest\_otlp\_url) | URL to ingest logs via OTLP. Null when create\_instance is false. |
+| <a name="output_ingest_url"></a> [ingest\_url](#output\_ingest\_url) | URL to ingest logs. Null when create\_instance is false. |
+| <a name="output_instance_id"></a> [instance\_id](#output\_instance\_id) | The ID of the Logs instance (created, or the provided instance\_id when create\_instance is false). |
+| <a name="output_query_range_url"></a> [query\_range\_url](#output\_query\_range\_url) | URL to query logs over a time range. Null when create\_instance is false. |
+| <a name="output_query_url"></a> [query\_url](#output\_query\_url) | URL to query logs. Null when create\_instance is false. |
 <!-- END_TF_DOCS -->
