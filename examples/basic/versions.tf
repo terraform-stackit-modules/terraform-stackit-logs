@@ -1,10 +1,10 @@
 terraform {
-  required_version = ">= 1.3"
+  required_version = ">= 1.4"
 
   required_providers {
     stackit = {
       source  = "stackitcloud/stackit"
-      version = ">= 0.113.0"
+      version = ">= 0.123.0"
     }
   }
 }
