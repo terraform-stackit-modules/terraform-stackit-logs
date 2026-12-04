@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.0.0 (2026-12-04)
+
+### Features
+
+* **logs:** add STACKIT Logs module with instance and access tokens ([e327bcd](https://github.com/terraform-stackit-modules/terraform-stackit-logs/commit/e327bcdaf17f6b5d8e1c4be757cd0988a2486ce4))
+* **logs:** add STACKIT Logs module with instance and access tokens ([9192f40](https://github.com/terraform-stackit-modules/terraform-stackit-logs/commit/9192f40fef7a7ea5ed890f1ca708f302a42da7b4))
+
 ## [1.0.1](https://github.com/terraform-stackit-modules/terraform-repo-template/compare/v1.0.0...v1.0.1) (2026-09-09)
 
 ### Bug Fixes
